@@ -1,0 +1,6 @@
+{
+  "name": "TEACHER",
+  "description": "Kişisel bilgi tabanınızla çalışan, belgelerinizden öğrenen ve kaynaklı yanıtlar üreten yapay zeka destekli kişisel RAG asistanı.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

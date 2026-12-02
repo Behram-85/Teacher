@@ -1,0 +1,296 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Personal RAG engine configuration and teacher profile preferences for a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching request.auth.uid"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name shown in TEACHER"
+        },
+        "teachingMode": {
+          "type": "string",
+          "enum": ["socratic", "detailed", "concise", "academic"],
+          "description": "Default RAG teaching persona"
+        },
+        "topK": {
+          "type": "integer",
+          "description": "Number of top ranked document chunks retrieved per query (2-8)"
+        },
+        "chunkSize": {
+          "type": "integer",
+          "description": "Character target size for document chunking (400-1200)"
+        },
+        "strictGrounding": {
+          "type": "boolean",
+          "description": "When true, restrict TEACHER responses strictly to indexed personal sources"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "teachingMode",
+        "topK",
+        "chunkSize",
+        "strictGrounding",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KnowledgeDocument": {
+      "title": "KnowledgeDocument",
+      "description": "A personal note, article, imported file, PDF extraction, or scanned notebook page indexed into the RAG knowledge base.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching request.auth.uid"
+        },
+        "title": {
+          "type": "string",
+          "description": "Document title (1-180 chars)"
+        },
+        "content": {
+          "type": "string",
+          "description": "Full text body used by the RAG chunking and retrieval engine"
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short excerpt or summary preview (0-500 chars)"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["lecture", "article", "book", "technical", "other"],
+          "description": "Knowledge category for filtering"
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["note", "file", "pdf", "image", "video", "web"],
+          "description": "Origin type of the ingested document"
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 10 user tags for search and boosting"
+        },
+        "chunkCount": {
+          "type": "integer",
+          "description": "Number of indexed RAG chunks"
+        },
+        "wordCount": {
+          "type": "integer",
+          "description": "Approximate word count"
+        },
+        "activeInRag": {
+          "type": "boolean",
+          "description": "Whether this document is enabled for RAG retrieval"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "content",
+        "summary",
+        "category",
+        "sourceType",
+        "tags",
+        "chunkCount",
+        "wordCount",
+        "activeInRag",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatConversation": {
+      "title": "ChatConversation",
+      "description": "A persisted RAG assistant conversation session.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching request.auth.uid"
+        },
+        "title": {
+          "type": "string",
+          "description": "Conversation title (1-140 chars)"
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "description": "Preview of the latest message (0-300 chars)"
+        },
+        "teachingMode": {
+          "type": "string",
+          "enum": ["socratic", "detailed", "concise", "academic"],
+          "description": "Active teaching mode for this session"
+        },
+        "scopeDocId": {
+          "type": "string",
+          "description": "Empty string for full knowledge base, or a specific document ID"
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Total number of messages in this conversation"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "lastMessagePreview",
+        "teachingMode",
+        "scopeDocId",
+        "messageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single user or TEACHER assistant turn with RAG source citations.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching request.auth.uid"
+        },
+        "conversationId": {
+          "type": "string",
+          "description": "Parent conversation document ID"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "description": "Message author role"
+        },
+        "text": {
+          "type": "string",
+          "description": "Message content (1-40000 chars)"
+        },
+        "citations": {
+          "type": "array",
+          "description": "Up to 10 structured citation maps referencing retrieved RAG chunks"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "conversationId",
+        "role",
+        "text",
+        "citations",
+        "createdAt"
+      ]
+    },
+    "StudyDeck": {
+      "title": "StudyDeck",
+      "description": "A RAG-generated study deck of flashcards or multiple-choice quiz questions grounded in personal documents.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching request.auth.uid"
+        },
+        "title": {
+          "type": "string",
+          "description": "Study deck title (1-180 chars)"
+        },
+        "sourceDocTitle": {
+          "type": "string",
+          "description": "Source document or scope label (1-180 chars)"
+        },
+        "deckType": {
+          "type": "string",
+          "enum": ["flashcards", "quiz"],
+          "description": "Type of study set"
+        },
+        "cards": {
+          "type": "array",
+          "description": "1 to 20 structured card maps"
+        },
+        "masteredCount": {
+          "type": "integer",
+          "description": "Number of mastered cards or correct answers"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "sourceDocTitle",
+        "deckType",
+        "cards",
+        "masteredCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User profile and RAG engine preferences scoped strictly to the owner."
+    },
+    "/users/{userId}/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/KnowledgeDocument" },
+      "description": "User's personal RAG knowledge base documents."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/ChatConversation" },
+      "description": "User's RAG assistant chat sessions."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages and source citations inside a conversation."
+    },
+    "/users/{userId}/study_decks/{deckId}": {
+      "schema": { "$ref": "#/entities/StudyDeck" },
+      "description": "RAG-generated flashcard decks and quizzes."
+    }
+  }
+}

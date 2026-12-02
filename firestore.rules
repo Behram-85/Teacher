@@ -1,0 +1,264 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidTeachingMode(mode) {
+      return mode is string && mode in ['socratic', 'detailed', 'concise', 'academic'];
+    }
+
+    function isValidCategory(cat) {
+      return cat is string && cat in ['lecture', 'article', 'book', 'technical', 'other'];
+    }
+
+    function isValidSourceType(src) {
+      return src is string && src in ['note', 'file', 'pdf', 'image', 'video', 'web'];
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidUserSettings(data, userId) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId == userId &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             isValidTeachingMode(data.teachingMode) &&
+             data.topK is int && data.topK >= 2 && data.topK <= 8 &&
+             data.chunkSize is int && data.chunkSize >= 400 && data.chunkSize <= 1200 &&
+             data.strictGrounding is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidKnowledgeDocument(data, userId) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 120000 &&
+             data.summary is string && data.summary.size() <= 500 &&
+             isValidCategory(data.category) &&
+             isValidSourceType(data.sourceType) &&
+             data.tags is list && data.tags.size() <= 10 &&
+             (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 40)) &&
+             data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 500 &&
+             data.wordCount is int && data.wordCount >= 0 && data.wordCount <= 50000 &&
+             data.activeInRag is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatConversation(data, userId) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.lastMessagePreview is string && data.lastMessagePreview.size() <= 300 &&
+             isValidTeachingMode(data.teachingMode) &&
+             data.scopeDocId is string && data.scopeDocId.size() <= 128 &&
+             data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data, userId, conversationId) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId == userId &&
+             data.conversationId is string && data.conversationId == conversationId &&
+             data.role is string && data.role in ['user', 'assistant'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 40000 &&
+             data.citations is list && data.citations.size() <= 10 &&
+             (data.citations.size() == 0 || data.citations[0] is map) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidStudyDeck(data, userId) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+             data.sourceDocTitle is string && data.sourceDocTitle.size() >= 1 && data.sourceDocTitle.size() <= 180 &&
+             data.deckType is string && data.deckType in ['flashcards', 'quiz'] &&
+             data.cards is list && data.cards.size() >= 1 && data.cards.size() <= 20 &&
+             data.cards[0] is map &&
+             data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 20 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- USER SETTINGS ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'teachingMode', 'topK',
+                         'chunkSize', 'strictGrounding', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'teachingMode', 'topK',
+                         'chunkSize', 'strictGrounding', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserSettings(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserSettings(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'teachingMode', 'topK', 'chunkSize',
+                         'strictGrounding', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- KNOWLEDGE BASE DOCUMENTS ---
+      match /documents/{documentId} {
+        allow get: if isOwner(userId) && isValidId(documentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(documentId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'content', 'summary', 'category',
+                           'sourceType', 'tags', 'chunkCount', 'wordCount',
+                           'activeInRag', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'content', 'summary', 'category',
+                           'sourceType', 'tags', 'chunkCount', 'wordCount',
+                           'activeInRag', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidKnowledgeDocument(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(documentId) &&
+                         isValidKnowledgeDocument(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Edit document content/metadata
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'content', 'summary', 'category', 'tags',
+                             'chunkCount', 'wordCount', 'updatedAt'
+                           ]) ||
+                           // Action: Toggle RAG active status
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'activeInRag', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(documentId);
+      }
+
+      // --- CHAT CONVERSATIONS ---
+      match /conversations/{conversationId} {
+        allow get: if isOwner(userId) && isValidId(conversationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(conversationId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'lastMessagePreview', 'teachingMode',
+                           'scopeDocId', 'messageCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'lastMessagePreview', 'teachingMode',
+                           'scopeDocId', 'messageCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidChatConversation(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(conversationId) &&
+                         isValidChatConversation(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Update preview / messageCount / title on new turn
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'lastMessagePreview', 'messageCount', 'updatedAt'
+                           ]) ||
+                           // Action: Change teaching mode or knowledge scope
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'teachingMode', 'scopeDocId', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(conversationId);
+
+        // --- CONVERSATION MESSAGES ---
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+          allow list: if isOwner(userId) && isValidId(conversationId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(conversationId) &&
+                           isValidId(messageId) &&
+                           incoming().keys().hasAll([
+                             'userId', 'conversationId', 'role', 'text', 'citations', 'createdAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'userId', 'conversationId', 'role', 'text', 'citations', 'createdAt'
+                           ]) &&
+                           isValidChatMessage(incoming(), userId, conversationId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId));
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+        }
+      }
+
+      // --- STUDY DECKS (FLASHCARDS & QUIZZES) ---
+      match /study_decks/{deckId} {
+        allow get: if isOwner(userId) && isValidId(deckId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(deckId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'sourceDocTitle', 'deckType',
+                           'cards', 'masteredCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'sourceDocTitle', 'deckType',
+                           'cards', 'masteredCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidStudyDeck(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(deckId) &&
+                         isValidStudyDeck(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'cards', 'masteredCount', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(deckId);
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">TEACHER</string>
+    <string name="tagline">Kişisel Bilgi Tabanlı RAG Asistanınız</string>
+    <string name="auth_subtitle">Notlarınızı, PDF belgelerinizi ve kaynaklarınızı yükleyin; TEACHER yalnızca sizin bilginize dayalı, kaynaklı ve anlaşılır yanıtlar üretsin.</string>
+    <string name="sign_in_google">Google ile Giriş Yap</string>
+    <string name="signing_in">Giriş yapılıyor…</string>
+    <string name="nav_assistant">Asistan</string>
+    <string name="nav_library">Kütüphane</string>
+    <string name="nav_study">Çalışma</string>
+    <string name="nav_profile">Ayarlar</string>
+    <string name="new_chat">Yeni Sohbet</string>
+    <string name="chat_history">Sohbet Geçmişi</string>
+    <string name="ask_placeholder">Belgeleriniz hakkında bir soru sorun…</string>
+    <string name="add_source">Kaynak Ekle</string>
+    <string name="empty_library_title">Bilgi Tabanınız Henüz Boş</string>
+    <string name="empty_library_desc">Ders notları, makaleler, PDF dosyaları veya defter fotoğrafları ekleyin. TEACHER hepsini anında parçalara ayırıp RAG indeksine alır.</string>
+    <string name="sign_out">Çıkış Yap</string>
+</resources>
